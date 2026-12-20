@@ -78,3 +78,24 @@ The frontend uses the token expiry and role for navigation and display. The back
 The 23 November 2026 audit reported a successful production build at `80509cf` using Node.js `20.20.2`. `npm test` prints `No tests configured`. The frontend had no configured automated test target or browser end-to-end suite, so the audit ran neither. Its public route and CORS checks covered connectivity.
 
 The UI supports sign-in and sign-out. Registration exists in the backend API. A registration screen, automated guard and interceptor tests, and browser tests for role-specific workflows remain follow-up work.
+
+## Git workflow
+
+The stable branch is `main`. Start each change from the latest `develop` revision and open a focused pull request back into `develop`. Use a separate reviewed pull request from `develop` to `main` for a release.
+
+Use lowercase English words separated by hyphens. Include the real issue or story identifier when one exists. The following names are examples.
+
+| Branch | Purpose |
+| --- | --- |
+| `feature/athlete-registration` | Deliver a user story |
+| `fix/browser-storage-unavailable` | Correct a reproducible defect |
+| `test/coach-permissions` | Extend automated coverage |
+| `ci/develop-checks` | Change continuous integration |
+| `docs/git-workflow` | Update documentation |
+| `chore/redundant-comments` | Maintain code without changing behavior |
+
+From a clean checkout, run `git fetch origin`, then `git switch -c feature/athlete-registration origin/develop`. Commit only the files for that change and publish with `git push -u origin feature/athlete-registration`.
+
+Write commits as `type(scope): short imperative summary`. The scope is optional. Use `feat`, `fix`, `test`, `ci`, `docs`, `refactor` or `chore`. For example, `test(auth): cover expired sessions`.
+
+Describe the user impact, acceptance criteria and verification results in the pull request. For fixes, include reproduction steps and a regression check. Review the diff and CI results before integration. Keep credentials, private backups and local data out of Git. Preserve authorship and published history.
