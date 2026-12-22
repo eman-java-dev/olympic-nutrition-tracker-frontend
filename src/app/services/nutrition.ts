@@ -4,6 +4,8 @@ import { ApiService, ListPage, singlePage } from './api';
 import { environment } from '../../environments/environment';
 import type { NutritionEntry } from './nutrition-entry';
 
+export type Meal = Required<Pick<NutritionEntry, 'date' | 'protein' | 'carbs' | 'fat' | 'notes'>>;
+
 @Injectable({ providedIn: 'root' })
 export class NutritionService {
   private store = inject(StorageService);
@@ -15,6 +17,10 @@ export class NutritionService {
     return this.useApi
       ? this.api.getPage<NutritionEntry>('/nutrition-entries', page)
       : Promise.resolve(singlePage(this.store.read<NutritionEntry>(this.key)));
+  }
+
+  registerMeal(meal: Meal): Promise<NutritionEntry> {
+    return this.api.post<NutritionEntry>('/nutrition-entries/meals', meal);
   }
 
   async create(e: NutritionEntry): Promise<NutritionEntry> {

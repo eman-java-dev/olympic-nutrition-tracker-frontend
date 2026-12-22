@@ -63,7 +63,7 @@ describe('Nutrition records', () => {
     page = TestBed.createComponent(NutritionComponent).componentInstance;
   });
 
-  it('refuses writes by an athlete', async () => {
+  it('refuses staff writes by an athlete', async () => {
     allowed = false;
     await page.save(form);
     expect(page.error()).toBe('common.coachOnly');

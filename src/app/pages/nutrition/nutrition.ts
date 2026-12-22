@@ -37,6 +37,44 @@ export class NutritionComponent implements OnInit {
   optionsLoading = signal(false);
   lookupError = signal('');
 
+  readonly nutrients = ['protein', 'carbs', 'fat'] as const;
+  meal = { date: localDateTime().slice(0, 10), notes: '', protein: 0, carbs: 0, fat: 0 };
+
+  isAthlete(): boolean {
+    return this.auth.hasRole('ATHLETE');
+  }
+
+  get estimate(): number | null {
+    const { protein, carbs, fat } = this.meal;
+    if ([protein, carbs, fat].some(g => !Number.isInteger(g) || g < 0)) return null;
+    const kcal = 4 * protein + 4 * carbs + 9 * fat;
+    return kcal <= 2_147_483_647 ? kcal : null;
+  }
+
+  async registerMeal(): Promise<void> {
+    if (!this.isAthlete() || this.loading()) return;
+    this.success.set('');
+    const { date, notes, protein, carbs, fat } = this.meal;
+    if (!this.estimate || !notes.trim() || notes.length > 300 ||
+        !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date)) {
+      this.error.set('meal.invalid');
+      return;
+    }
+    this.error.set('');
+    this.loading.set(true);
+    try {
+      await this.service.registerMeal({ date, notes: notes.trim(), protein, carbs, fat });
+      this.meal = { date, notes: '', protein: 0, carbs: 0, fat: 0 };
+      this.success.set('meal.saved');
+      await this.loadPageData(0);
+    } catch (error) {
+      this.error.set((error as { status?: number })?.status === 403
+        ? 'meal.profile' : apiErrorKey(error, 'error.save'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
   model = this.emptyModel();
 
   private emptyModel(): NutritionEntry {
