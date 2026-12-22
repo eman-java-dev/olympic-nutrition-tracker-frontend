@@ -1,3 +1,4 @@
+import { readLocalPreference, writeLocalPreference } from './browser-storage';
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 
@@ -122,7 +123,7 @@ const translations: Dictionary = {
 @Injectable({ providedIn: 'root' })
 export class LangService {
   private readonly document = inject(DOCUMENT);
-  private readonly current = signal<Lang>(localStorage.getItem('lang') === 'fr' ? 'fr' : 'en');
+  private readonly current = signal<Lang>(readLocalPreference('lang') === 'fr' ? 'fr' : 'en');
   readonly lang = this.current.asReadonly();
 
   constructor() {
@@ -132,7 +133,7 @@ export class LangService {
   setLang(language: Lang): void {
     this.current.set(language);
     this.document.documentElement.lang = language;
-    localStorage.setItem('lang', language);
+    writeLocalPreference('lang', language);
   }
 
   t(key: string): string {

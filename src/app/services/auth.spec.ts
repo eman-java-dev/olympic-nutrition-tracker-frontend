@@ -156,4 +156,51 @@ describe('Authentication and API session handling', () => {
     previous.flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(service.currentUser()?.username).toBe('new-fixture');
   });
+
+  it('allows sign-in and logout in memory when the browser denies storage access', async () => {
+    const blocked = spyOnProperty(window, 'localStorage', 'get').and.callFake(() => {
+      throw new DOMException('Storage blocked for regression test', 'SecurityError');
+    });
+    try {
+      const service = start();
+      expect(service.currentUser()).toBeNull();
+      const login = service.login('fixture-user', 'fixture-password');
+      httpTesting.expectOne(api + '/auth/login').flush(session());
+      expect(await login).toBeNull();
+      expect(guardTarget(authGuard)).toBeTrue();
+      service.logout();
+      expect(service.currentUser()).toBeNull();
+      expect(guardTarget(authGuard)).toBe('/signin');
+    } finally {
+      blocked.and.callThrough();
+    }
+  });
+
+  it('keeps a valid login in memory when a storage write exceeds quota', async () => {
+    const service = start();
+    localStorage.setItem(sessionKey, JSON.stringify(session(60, 'previous-user')));
+    spyOn(Storage.prototype, 'setItem').and.callFake(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+    const login = service.login('fixture-user', 'fixture-password');
+    httpTesting.expectOne(api + '/auth/login').flush(session());
+    expect(await login).toBeNull();
+    expect(service.currentUser()?.username).toBe('fixture-user');
+    expect(localStorage.getItem(sessionKey)).toBeNull();
+  });
+
+  it('clears the active session even if removing its stored copy fails', () => {
+    localStorage.setItem(sessionKey, JSON.stringify(session()));
+    const service = start();
+    const remove = spyOn(Storage.prototype, 'removeItem').and.throwError('Storage blocked');
+    try {
+      service.logout();
+      expect(service.isAuthenticated()).toBeFalse();
+      expect(navigate).toHaveBeenCalledWith('/signin');
+      expect(localStorage.getItem(sessionKey)).toBeFalsy();
+    } finally {
+      remove.and.callThrough();
+    }
+  });
+
 });
