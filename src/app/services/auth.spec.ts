@@ -178,6 +178,7 @@ describe('Authentication and API session handling', () => {
 
   it('keeps a valid login in memory when a storage write exceeds quota', async () => {
     const service = start();
+    localStorage.setItem(sessionKey, JSON.stringify(session(60, 'previous-user')));
     spyOn(Storage.prototype, 'setItem').and.callFake(() => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError');
     });
@@ -196,6 +197,7 @@ describe('Authentication and API session handling', () => {
       service.logout();
       expect(service.isAuthenticated()).toBeFalse();
       expect(navigate).toHaveBeenCalledWith('/signin');
+      expect(localStorage.getItem(sessionKey)).toBeFalsy();
     } finally {
       remove.and.callThrough();
     }

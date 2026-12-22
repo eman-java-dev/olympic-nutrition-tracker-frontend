@@ -1,3 +1,4 @@
+import { readLocalPreference, removeLocalPreference, writeLocalPreference } from './browser-storage';
 import { Injectable, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -78,7 +79,7 @@ export class AuthService {
     private http: HttpClient
   ) {
     // Older sessions may contain a guessed role or a demo password.
-    localStorage.removeItem('nt_user');
+    removeLocalPreference('nt_user');
     this.restoreSession();
   }
 
@@ -95,7 +96,7 @@ export class AuthService {
       const result = validateSession(response);
       if ('error' in result) return result.error;
 
-      localStorage.setItem(this.storeKey, JSON.stringify(result.session.user));
+      writeLocalPreference(this.storeKey, JSON.stringify(result.session.user));
       this.startSession(result.session);
       return null;
     } catch (error) {
@@ -109,7 +110,7 @@ export class AuthService {
   }
 
   private restoreSession(): void {
-    const raw = localStorage.getItem(this.storeKey);
+    const raw = readLocalPreference(this.storeKey);
     if (raw === null) return;
 
     let value: unknown;
@@ -145,7 +146,7 @@ export class AuthService {
 
   private clearSession(notice: SessionNotice | null): void {
     window.clearTimeout(this.expiryTimer);
-    localStorage.removeItem(this.storeKey);
+    removeLocalPreference(this.storeKey);
     this.session.set(null);
     this.notice.set(notice);
   }
