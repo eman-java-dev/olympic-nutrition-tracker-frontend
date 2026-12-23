@@ -33,7 +33,6 @@
       linear-gradient(135deg, #0b0b0b 0%, #101010 100%);
     animation: gradientShift 16s ease-in-out infinite alternate;
   }
-  /* الصورة التي عندي: /assets/cards/signin-bg.jpg */
   .page-bg::after{
     background:url('/assets/cards/signin-bg.jpg') center/cover no-repeat;
     filter:brightness(.9) contrast(1.05) saturate(1.15);

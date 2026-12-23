@@ -46,6 +46,9 @@
           "options": {
             "polyfills": ["zone.js", "zone.js/testing"],
             "tsConfig": "tsconfig.spec.json",
+            "assets": [
+              { "glob": "side.mp4", "input": "src/assets", "output": "/assets" }
+            ],
             "karmaConfig": "karma.conf.js"
           }
         },

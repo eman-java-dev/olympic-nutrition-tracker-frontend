@@ -24,7 +24,7 @@ The [package manifest](package.json) targets Angular 17.3. The [lockfile](packag
 | `/home` | Protected home screen with links to the main features. |
 | `/athletes` | Athlete profiles and coach assignment controls. |
 | `/coaches` | Coach directory and administration controls. |
-| `/nutrition` | Nutrition entries and athlete filtering. |
+| `/nutrition` | Nutrition entries, personal meal registration and staff controls. |
 | `/consultations` | Consultation schedules and management controls. |
 
 `authGuard` protects `/home`, `/athletes`, `/coaches`, `/nutrition`, and `/consultations` and redirects unauthenticated users to `/signin`. The `/signin` route uses `guestGuard` to redirect authenticated users to `/home`. The root path and unknown paths redirect to `/signin`. [Angular route definitions](src/app/app.routes.ts)
@@ -33,9 +33,15 @@ The [package manifest](package.json) targets Angular 17.3. The [lockfile](packag
 | --- | --- |
 | `ADMIN` | Manage athletes and coaches, assign coaches, and create, update, or delete nutrition entries and consultations. |
 | `COACH` | View assigned athletes and browse the coach directory. Create or update nutrition entries for assigned athletes and create or update their own consultations in that scope. |
-| `ATHLETE` | Read the linked athlete profile, its nutrition entries and consultations, and the coach directory. |
+| `ATHLETE` | Register meals for the linked athlete. Read that profile, its nutrition entries and consultations, and the coach directory. |
 
 The interface uses the account role to control which actions are visible. The backend enforces authorization and record scope, including coach assignments. `ATHLETE` accounts need a matching athlete profile link to access their records. `COACH` accounts need a matching coach profile link to access the records of their assigned athletes. `ADMIN` access requires no profile link.
+
+## US-01 – Register a meal
+
+Sign in as an ATHLETE linked to a profile and open `/nutrition`. Enter a date, a meal description and whole, nonnegative grams of protein, carbohydrates and fat. The form previews energy (4, 4 and 9 kcal/g respectively). For example, 20 g, 50 g and 10 g yield 370 kcal. Save and check the new entry in the list. You can record several meals on the same day.
+
+The form sends `date`, `notes`, `protein`, `carbs` and `fat` to `POST /api/nutrition-entries/meals`. The server identifies the athlete and computes calories. ADMIN and COACH use the separate staff controls.
 
 ## Local development
 
@@ -69,15 +75,23 @@ The API must allow the exact frontend origin, `https://olympic-nutrition-tracker
 
 ## Authentication and browser security
 
-The sign-in form posts `username` and `password` to `/api/auth/login`. The API supplies the username, role, and JWT. Angular keeps the session in browser local storage, clears it on sign-out or expiry, and drops rejected sessions after an authenticated request receives HTTP `401`. The interceptor attaches the bearer token only to protected requests under the configured API origin and path.
+The sign-in form posts `username` and `password` to `/api/auth/login`. The API supplies the username, role, and JWT. Angular keeps the session in browser local storage, attempts to clear it on sign-out or expiry, and drops rejected sessions after an authenticated request receives HTTP `401`. The interceptor attaches the bearer token only to protected requests under the configured API origin and path.
 
 The frontend uses the token expiry and role for navigation and display. The backend verifies token signatures and enforces permissions. Keep database credentials and JWT signing keys in backend runtime configuration.
 
 ## Verification and remaining work
 
-The 23 November 2026 audit reported a successful production build at `80509cf` using Node.js `20.20.2`. `npm test` prints `No tests configured`. The frontend had no configured automated test target or browser end-to-end suite, so the audit ran neither. Its public route and CORS checks covered connectivity.
+Run with Chrome installed and Node.js 20.20.2 (the CI version).
 
-The UI supports sign-in and sign-out. Registration exists in the backend API. A registration screen, automated guard and interceptor tests, and browser tests for role-specific workflows remain follow-up work.
+```sh
+npm ci
+npm test
+npm run build -- --configuration production
+```
+
+The Angular test target runs Jasmine through Karma in ChromeHeadless once with coverage. The Phase 5 baseline has 24 tests covering sessions, guards, the HTTP interceptor, language preferences, workflows and meal registration. Karma serves `side.mp4` from the test assets. Inspect `coverage/junit.xml`, `coverage/index.html`, `coverage/coverage-summary.json` and `coverage/lcov.info`. The production build writes to `dist/app/`. GitHub Actions separates production builds from the test reports workflow for develop.
+
+Browser comparisons with simulated data are separate from npm test. Registration is currently API-only. SEC-01 remains open. If browser storage blocks logout changes, an old session could return when access resumes. Verify account switching and session invalidation before release.
 
 ## Git workflow
 
