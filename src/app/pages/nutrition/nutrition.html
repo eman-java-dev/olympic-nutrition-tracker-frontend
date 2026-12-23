@@ -32,18 +32,27 @@
       <div class="card-body">{{ t(success()) }}</div>
     </div>
 
-    <div
-      *ngIf="!canCreateOrUpdate()"
-      class="card"
-      style="
-        margin-bottom: 12px;
-        border-color: rgba(255, 209, 0, 0.35);
-      "
-    >
-      <div class="card-body" style="color: var(--muted);">
-        {{ t('common.readOnlyCoach') }}
+    <form *ngIf="isAthlete()" class="card meal" (ngSubmit)="registerMeal()">
+      <div class="meal-heading">
+        <h2>{{ t('meal.title') }}</h2>
+        <output aria-live="polite">{{ t('meal.estimate') }} · <strong>{{ estimate ?? '—' }} kcal</strong></output>
       </div>
-    </div>
+      <fieldset [disabled]="loading()">
+        <label>{{ t('meal.date') }}
+          <input class="input" type="date" name="date" required min="1000-01-01" max="9999-12-31" [(ngModel)]="meal.date">
+        </label>
+        <label>{{ t('meal.description') }}
+          <input class="input" name="notes" required maxlength="300" [placeholder]="t('meal.example')" [(ngModel)]="meal.notes">
+        </label>
+        <label *ngFor="let key of nutrients">{{ t('nutrition.' + key) }} (g)
+          <input class="input" type="number" [name]="key" required min="0" step="1" [(ngModel)]="meal[key]">
+        </label>
+      </fieldset>
+      <div class="meal-heading">
+        <small>{{ t('meal.hint') }}</small>
+        <button type="submit" class="btn btn-primary" [disabled]="loading()">{{ t('meal.save') }}</button>
+      </div>
+    </form>
 
     <form
       *ngIf="canCreateOrUpdate()"
