@@ -12,7 +12,7 @@
       <a class="shine" routerLink="/coaches">{{ t('nav.coaches') }}</a>
     </div>
 
-    <div style="display:flex; gap:8px; align-items:center">
+    <div class="account-controls">
       <button class="btn btn-ghost" type="button" (click)="switch('en')" [disabled]="current() === 'en'">
         EN
       </button>
@@ -36,6 +36,7 @@
   </div>
 </nav>
 
+<p *ngIf="auth.logoutWarning()" role="alert">{{ t('auth.logoutWarning') }}</p>
 <router-outlet></router-outlet>
 
 <footer class="footer" role="contentinfo">

@@ -163,4 +163,12 @@
   @media (prefers-reduced-motion: reduce){
     *, *::before, *::after{ animation: none !important; transition: none !important; }
   }
-  
+
+.account-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.account-controls span { overflow-wrap: anywhere; }
+@media (max-width: 1120px) {
+  .nav-inner { height: auto; flex-direction: column; padding-block: 12px; gap: 10px; }
+  .menu { flex-wrap: wrap; justify-content: center; }
+}
+
+.account-controls .btn-danger { width: auto !important; white-space: nowrap; }

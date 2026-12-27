@@ -58,13 +58,7 @@
       *ngIf="canCreateOrUpdate()"
       #f="ngForm"
       (ngSubmit)="save(f)"
-      style="
-        display: grid;
-        grid-template-columns:
-          190px 150px 110px 110px 110px 110px 1fr 120px;
-        gap: 12px;
-        align-items: center;
-      "
+      class="staff-entry"
     >
       <select
         class="input"

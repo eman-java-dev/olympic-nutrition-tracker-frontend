@@ -127,6 +127,10 @@ const translations: Dictionary = {
   'auth.expired': { en: 'The server returned an expired session. Try again.', fr: 'Le serveur a renvoyé une session expirée. Réessayez.' },
   'auth.invalid-response': { en: 'The server returned an invalid session.', fr: 'Le serveur a renvoyé une session invalide.' },
   'auth.sessionExpired': { en: 'Your session has expired. Sign in again.', fr: 'Votre session a expiré. Reconnectez-vous.' },
+  'auth.logoutWarning': {
+    en: 'Session revocation could not be confirmed. Clear site data and close all tabs before leaving a shared device.',
+    fr: 'Révocation non confirmée. Effacez les données du site et fermez tous les onglets avant de quitter ce poste partagé.'
+  },
   'auth.sessionRejected': { en: 'Your session is invalid. Sign in again.', fr: 'Votre session est invalide. Reconnectez-vous.' },
 };
 

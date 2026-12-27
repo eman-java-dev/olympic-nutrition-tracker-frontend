@@ -114,3 +114,23 @@
   .meal label:nth-child(-n+2) { grid-column: 1 / -1; }
   .meal label { overflow-wrap: anywhere; }
 }
+
+.staff-entry {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+}
+.staff-entry > * { box-sizing: border-box; min-width: 0; width: 100%; }
+.staff-entry button { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .staff-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .staff-entry { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep long headings and staff actions within the scrollable results panel. */
+.staff-entry ~ .card .card-body { overflow-x: auto; }
+.staff-entry ~ .card table { table-layout: auto !important; }
+.staff-entry ~ .card th:last-child { min-width: 264px !important; }

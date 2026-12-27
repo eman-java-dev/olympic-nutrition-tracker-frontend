@@ -17,7 +17,7 @@ function session(expiresIn = 60, username = 'fixture-user') {
     encode({ sub: username, exp: Math.floor(Date.now() / 1000) + expiresIn }),
     'c2ln',
   ].join('.');
-  return { username, role: 'ATHLETE', token };
+  return { username, role: 'ATHLETE', token, marker: 'unit' };
 }
 
 describe('Authentication and API session handling', () => {
@@ -28,6 +28,7 @@ describe('Authentication and API session handling', () => {
 
   beforeEach(() => {
     localStorage.removeItem(sessionKey);
+    document.cookie = 'nt_guard=unit; Path=/';
     auth = undefined;
     TestBed.configureTestingModule({
       providers: [
@@ -43,12 +44,17 @@ describe('Authentication and API session handling', () => {
 
   afterEach(() => {
     httpTesting.verify();
-    auth?.logout();
+    document.cookie = 'nt_guard=; Path=/; Max-Age=0';
     localStorage.removeItem(sessionKey);
   });
 
   function start(): AuthService {
-    return auth = TestBed.inject(AuthService);
+    auth = TestBed.inject(AuthService);
+    auth.restoreSession().subscribe();
+    for (const check of httpTesting.match(api + '/auth/session')) {
+      check.flush({ username: 'fixture-user', role: 'ATHLETE' });
+    }
+    return auth;
   }
 
   function guardTarget(guard: typeof authGuard): string | boolean {
@@ -85,6 +91,7 @@ describe('Authentication and API session handling', () => {
   it('clears persisted login state on logout', () => {
     localStorage.setItem(sessionKey, JSON.stringify(session()));
     start().logout();
+    httpTesting.expectOne(api + '/auth/logout').flush(null, {status:204,statusText:'No Content'});
     expect(auth?.isAuthenticated()).toBeFalse();
     expect(localStorage.getItem(sessionKey)).toBeNull();
     expect(navigate).toHaveBeenCalledWith('/signin');
@@ -149,6 +156,7 @@ describe('Authentication and API session handling', () => {
     const previous = httpTesting.expectOne(url);
 
     service.logout();
+    httpTesting.expectOne(api + '/auth/logout').flush(null, {status:204,statusText:'No Content'});
     const login = service.login('new-fixture', 'fixture-password');
     httpTesting.expectOne(api + '/auth/login').flush(session(60, 'new-fixture'));
     expect(await login).toBeNull();
@@ -169,6 +177,7 @@ describe('Authentication and API session handling', () => {
       expect(await login).toBeNull();
       expect(guardTarget(authGuard)).toBeTrue();
       service.logout();
+      httpTesting.expectOne(api + '/auth/logout').flush(null, {status:204,statusText:'No Content'});
       expect(service.currentUser()).toBeNull();
       expect(guardTarget(authGuard)).toBe('/signin');
     } finally {
@@ -195,6 +204,7 @@ describe('Authentication and API session handling', () => {
     const remove = spyOn(Storage.prototype, 'removeItem').and.throwError('Storage blocked');
     try {
       service.logout();
+      httpTesting.expectOne(api + '/auth/logout').flush(null, {status:204,statusText:'No Content'});
       expect(service.isAuthenticated()).toBeFalse();
       expect(navigate).toHaveBeenCalledWith('/signin');
       expect(localStorage.getItem(sessionKey)).toBeFalsy();
@@ -203,4 +213,66 @@ describe('Authentication and API session handling', () => {
     }
   });
 
+  it('rejects a stale session when the server refuses restoration', () => {
+    localStorage.setItem(sessionKey, JSON.stringify(session()));
+    auth = TestBed.inject(AuthService);
+    auth.restoreSession().subscribe();
+    expect(auth.currentUser()).toBeNull();
+    httpTesting.expectOne(api + '/auth/session').flush(null, {status:401, statusText:'Unauthorized'});
+    expect(auth.currentUser()).toBeNull();
+    expect(localStorage.getItem(sessionKey)).toBeNull();
+  });
+
+  it('does not trust an elevated role from browser storage', () => {
+    localStorage.setItem(sessionKey, JSON.stringify({...session(), role:'ADMIN'}));
+    expect(start().currentUser()).toBeNull();
+  });
+
+  it('prevents restoration after logout even if both storage writes fail', () => {
+    const original = JSON.stringify(session());
+    localStorage.setItem(sessionKey, original);
+    const service = start();
+    const remove = spyOn(Storage.prototype,'removeItem').and.throwError('denied');
+    const write = spyOn(Storage.prototype,'setItem').and.throwError('denied');
+    service.logout();
+    const request = httpTesting.expectOne(api + '/auth/logout');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer ' + JSON.parse(original).token);
+    request.flush(null,{status:503,statusText:'Unavailable'});
+    expect(service.logoutWarning()).toBeTrue();
+    remove.and.callThrough();
+    write.and.callThrough();
+    expect(localStorage.getItem(sessionKey)).toBe(original);
+    service.restoreSession().subscribe();
+    expect(service.currentUser()).toBeNull();
+    httpTesting.expectNone(api + '/auth/session');
+  });
+
+  it('revokes A on replacement and refuses to restore A when storage returns', async () => {
+    const a = session();
+    localStorage.setItem(sessionKey,JSON.stringify(a));
+    const service=start();
+    const blocked=spyOnProperty(window,'localStorage','get').and.throwError('denied');
+    const pending=service.login('new-fixture','fixture-password');
+    httpTesting.expectOne(api+'/auth/login').flush(session(60,'new-fixture'));
+    expect(await pending).toBeNull();
+    const revoked=httpTesting.expectOne(api+'/auth/logout');
+    expect(revoked.request.headers.get('Authorization')).toBe('Bearer '+a.token);
+    revoked.flush(null,{status:204,statusText:'No Content'});
+    expect(service.currentUser()?.username).toBe('new-fixture');
+    blocked.and.callThrough();
+    expect(JSON.parse(localStorage.getItem(sessionKey)!).username).toBe(a.username);
+    service.restoreSession().subscribe();
+    expect(service.isAuthenticated()).toBeFalse();
+    httpTesting.expectNone(api+'/auth/session');
+  });
+
+  it('does not resume a login that completed after logout', async () => {
+    const service = start();
+    const pending = service.login('fixture-user','fixture-password');
+    service.logout();
+    httpTesting.expectOne(api+'/auth/login').flush(session());
+    expect(await pending).toBe('failed');
+    httpTesting.expectOne(api+'/auth/logout').flush(null,{status:204,statusText:'No Content'});
+    expect(service.isAuthenticated()).toBeFalse();
+  });
 });
