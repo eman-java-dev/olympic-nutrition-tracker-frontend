@@ -91,7 +91,9 @@ npm run build -- --configuration production
 
 The Angular test target runs Jasmine through Karma in ChromeHeadless once with coverage. The Phase 5 baseline has 24 tests covering sessions, guards, the HTTP interceptor, language preferences, workflows and meal registration. Karma serves `side.mp4` from the test assets. Inspect `coverage/junit.xml`, `coverage/index.html`, `coverage/coverage-summary.json` and `coverage/lcov.info`. The production build writes to `dist/app/`. GitHub Actions separates production builds from the test reports workflow for develop.
 
-Browser comparisons with simulated data are separate from npm test. Registration is currently API-only. SEC-01 remains open. If browser storage blocks logout changes, an old session could return when access resumes. Verify account switching and session invalidation before release.
+Browser comparisons with simulated data are separate from npm test. Registration is currently API-only. SEC-01 awaits release review. Restoration requires a matching non-secret session cookie and a successful GET /api/auth/session. Logout and account replacement send the previous JWT to POST /api/auth/logout. Other open tabs receive a sign-out notification through BroadcastChannel. Clear site data on shared devices if revocation cannot be confirmed.
+
+Run `npm run lint` for ESLint checks across src, including tests. The develop workflow runs lint before building. Warnings fail the check.
 
 ## Git workflow
 

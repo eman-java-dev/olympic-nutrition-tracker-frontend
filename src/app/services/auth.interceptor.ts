@@ -14,6 +14,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (target.origin !== api.origin
     || (path !== apiPath && !path.startsWith(apiPath + '/'))
+    || path === apiPath + '/auth/session'
+    || path === apiPath + '/auth/logout'
     || path === apiPath + '/auth/login'
     || path === apiPath + '/auth/register') {
     return next(req);

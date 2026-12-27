@@ -1,8 +1,8 @@
 import { readLocalPreference, removeLocalPreference, writeLocalPreference } from './browser-storage';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, OnDestroy } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of, catchError, tap, timeout } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export type Role = 'ADMIN' | 'COACH' | 'ATHLETE';
@@ -67,7 +67,46 @@ function validateSession(value: unknown): SessionValidation {
 }
 
 @Injectable({ providedIn: 'root' })
-export class AuthService {
+export class AuthService implements OnDestroy {
+  private generation = 0;
+  private channel?: BroadcastChannel;
+  readonly logoutWarning = signal(false);
+  private readonly onChange = () => {
+    this.generation++;
+    if (this.session()) {
+      window.clearTimeout(this.expiryTimer);
+      this.session.set(null);
+      void this.router.navigateByUrl('/signin');
+    }
+  };
+
+  ngOnDestroy(): void {
+    this.channel?.close();
+    window.clearTimeout(this.expiryTimer);
+  }
+
+  // This session cookie holds only a random correlation value, never a credential.
+  private marker(): string | undefined {
+    try {
+      return document.cookie.split('; ').find(x => x.startsWith('nt_guard='))?.slice(9);
+    } catch { return undefined; }
+  }
+
+  private mark(value: string): void {
+    try {
+      document.cookie = 'nt_guard=' + value + '; Path=/; SameSite=Strict'
+        + (location.protocol === 'https:' ? '; Secure' : '') + (value ? '' : '; Max-Age=0');
+    } catch { /* No automatic restoration without a matching marker. */ }
+  }
+
+  private revoke(user: User): void {
+    this.http.post(environment.apiUrl + '/auth/logout', null, {
+      headers: { Authorization: 'Bearer ' + user.token }
+    }).pipe(timeout(10000)).subscribe({
+      error: (e: HttpErrorResponse) => { if (e.status !== 401) this.logoutWarning.set(true); }
+    });
+  }
+
   private readonly storeKey = 'nt_session';
   private readonly session = signal<Session | null>(null);
   private readonly notice = signal<SessionNotice | null>(null);
@@ -80,11 +119,15 @@ export class AuthService {
   ) {
     // Older sessions may contain a guessed role or a demo password.
     removeLocalPreference('nt_user');
-    this.restoreSession();
+    try {
+      this.channel = new BroadcastChannel('nt-session');
+      this.channel.onmessage = this.onChange;
+    } catch { /* Server validation still applies when messaging is blocked. */ }
   }
 
   async login(username: string, password: string): Promise<LoginError | null> {
     this.notice.set(null);
+    const attempt = ++this.generation;
     username = username.trim();
     if (!username || !password) return 'credentials';
 
@@ -96,7 +139,16 @@ export class AuthService {
       const result = validateSession(response);
       if ('error' in result) return result.error;
 
-      writeLocalPreference(this.storeKey, JSON.stringify(result.session.user));
+      if (attempt !== this.generation) {
+        this.revoke(result.session.user);
+        return 'failed';
+      }
+      const previous = this.currentUser();
+      if (previous && previous.token !== result.session.user.token) this.revoke(previous);
+      const marker = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+      this.mark(marker);
+      writeLocalPreference(this.storeKey, JSON.stringify({ ...result.session.user, marker }));
+      this.channel?.postMessage('changed');
       this.startSession(result.session);
       return null;
     } catch (error) {
@@ -109,23 +161,32 @@ export class AuthService {
     }
   }
 
-  private restoreSession(): void {
+  restoreSession() {
     const raw = readLocalPreference(this.storeKey);
-    if (raw === null) return;
-
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch {
-      value = null;
+    if (!raw) {
+      this.mark('');
+      return of(null);
     }
-
+    let value: { marker?: string } | null;
+    try { value = JSON.parse(raw); } catch { value = null; }
     const result = validateSession(value);
-    if ('session' in result) {
-      this.startSession(result.session);
-    } else {
-      this.clearSession(result.error === 'expired' ? 'expired' : 'rejected');
+    if ('error' in result || !value?.marker || value.marker !== this.marker()) {
+      this.clearSession('error' in result && result.error === 'expired' ? 'expired' : 'rejected');
+      return of(null);
     }
+    const marker = value.marker;
+    const attempt = this.generation;
+    const user = result.session.user;
+    return this.http.get<Pick<User, 'username' | 'role'>>(environment.apiUrl + '/auth/session', {
+      headers: { Authorization: 'Bearer ' + user.token }
+    }).pipe(timeout(10000), catchError(() => of(null)), tap(identity => {
+      if (attempt !== this.generation || this.marker() !== marker) return;
+      if (identity?.username === user.username && identity.role === user.role) {
+        this.startSession(result.session);
+      } else {
+        this.clearSession('rejected');
+      }
+    }));
   }
 
   private startSession(session: Session): void {
@@ -146,6 +207,8 @@ export class AuthService {
 
   private clearSession(notice: SessionNotice | null): void {
     window.clearTimeout(this.expiryTimer);
+    this.generation++;
+    this.mark('');
     removeLocalPreference(this.storeKey);
     this.session.set(null);
     this.notice.set(notice);
@@ -157,7 +220,10 @@ export class AuthService {
   }
 
   logout(): void {
+    const previous = this.currentUser();
     this.endSession(null);
+    this.channel?.postMessage('changed');
+    if (previous) this.revoke(previous);
   }
 
   rejectSession(user: User): void {
